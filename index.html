@@ -1598,21 +1598,22 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
             <option value="__autre__">Autre identifiant...</option>
           </select>
           <label class="lf-label" for="login-user">Identifiant</label>
-          <input type="text" id="login-user" placeholder="Identifiant (compte personnel ou « direction »)" autocomplete="off">
+          <input type="text" id="login-user" placeholder="Identifiant (compte personnel ou « direction »)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
           <label class="lf-label" for="login-pass">Mot de passe</label>
           <div style="position:relative;">
-            <input type="password" id="login-pass" placeholder="Mot de passe" autocomplete="off" style="padding-right:42px; width:100%; box-sizing:border-box;">
+            <input type="password" id="login-pass" placeholder="Mot de passe" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="padding-right:42px; width:100%; box-sizing:border-box;">
             <button type="button" id="toggle-login-pass" onclick="basculerAffichageMotDePasse()" aria-label="Afficher ou masquer le mot de passe" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1.2rem; line-height:1; padding:4px;">👁️</button>
           </div>
           <button class="btn wide" onclick="doLogin()">Entrer dans la base de données</button>
           <button type="button" class="btn ghost wide" onclick="retourChoixCycle()">← Changer d'espace</button>
+          <button type="button" class="btn ghost wide" onclick="loginMotDePasseOublie()" style="margin-top:6px;">🔑 Mot de passe oublié ?</button>
           <div class="login-hint">Chaque fonction de l'équipe (Directeur, Principal, Proviseur, Fondateur, Comptable, Surveillant, Enseignant…) se connecte avec le compte créé pour elle dans Paramètres. Les fonctions proposées s'adaptent à l'espace choisi.</div>
         </section>
       </div>
     </div>
     <footer class="acc-foot">
       <div class="motto"><span class="orn">❧</span>Nul n'apprend sans désir, nul n'apprend sans effort<span class="orn">❧</span></div>
-      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée</div>
+      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée · <span data-version-app></span></div>
     </footer>
   </div>
 </div>
@@ -1671,7 +1672,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
     </div>
     <footer class="acc-foot">
       <div class="motto"><span class="orn">❧</span>Nul n'apprend sans désir, nul n'apprend sans effort<span class="orn">❧</span></div>
-      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée</div>
+      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée · <span data-version-app></span></div>
     </footer>
   </div>
 </div>
@@ -1734,7 +1735,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
     <div id="content"></div>
     <footer class="app-foot">
       <div class="af-motto"><span class="orn">❧</span>Nul n'apprend sans désir, nul n'apprend sans effort<span class="orn">❧</span></div>
-      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée</div>
+      <div class="acc-copy"><span data-ecole-nom>Collège Tekoulo Centre</span> · <span data-ecole-ville>Guéckédou</span> · République de Guinée · <span data-version-app></span></div>
       <div class="af-brand">Solution fournie par <b>Albert Digital</b> — la sécurité de vos données est notre priorité</div>
     </footer>
   </div>
@@ -2437,8 +2438,8 @@ const SYNC_BACKEND_ACTIF = true; // un backend de synchronisation (Google Drive)
    connecté) et de le SIGNALER clairement, avec un lien de téléchargement en un clic — voir le
    guide « Procédure de mise à jour » pour la marche à suivre lors de la publication d'une version.
    VERSION_APP doit être incrémenté à chaque nouvelle version envoyée sur Drive. */
-const VERSION_APP = 159;
-const VERSION_APP_DATE = '2026-09-28';
+const VERSION_APP = 160;
+const VERSION_APP_DATE = '2026-12-20';
 const FICHIER_VERSION_APP = 'tekoulo__app_version.json';
 let MAJ_APP_DISPONIBLE = null; // {version, url, date, notes} une fois qu'une version plus récente est détectée
 
@@ -4505,8 +4506,14 @@ function mdpAdminParDefaut(){ return !localStorage.getItem(DB_PREFIX+'password')
 function verifierMdpAdmin(pass){
   const saved = localStorage.getItem(DB_PREFIX+'password');
   if(!saved) return pass===MDP_ADMIN_PAR_DEFAUT;
-  if(!tekouloVerifierMdp(pass, saved)) return false;
-  if(!saved.startsWith('h1$')){ try{ localStorage.setItem(DB_PREFIX+'password', tekouloHashMdp(pass)); }catch(e){} }
+  // Un clavier de téléphone ajoute souvent un espace final (suggestion acceptée) : on essaie aussi la
+  // saisie sans espaces en début/fin, sans jamais affaiblir la vérification (même hachage, même sel).
+  let saisie = pass;
+  if(!tekouloVerifierMdp(saisie, saved)){
+    saisie = String(pass||'').trim();
+    if(saisie===pass || !tekouloVerifierMdp(saisie, saved)) return false;
+  }
+  if(!saved.startsWith('h1$')){ try{ localStorage.setItem(DB_PREFIX+'password', tekouloHashMdp(saisie)); }catch(e){} }
   return true;
 }
 /* ---- Mot de passe dédié au Module technique (chapitre « Technique & Dépannage ») ----
@@ -4773,6 +4780,53 @@ function assistantDemanderJeton(){
   TEKOULO_TOKEN = saisi.trim();
   try{ sessionStorage.setItem('tekoulo_token', TEKOULO_TOKEN); }catch(e){}
   toast('Assistant IA activé sur cet appareil.');
+}
+/* ---------- Mot de passe oublié (écran de connexion) ----------
+   Le mot de passe administrateur est enregistré SOUS FORME HACHÉE, uniquement sur cet appareil : il ne
+   peut ni être relu ni être retrouvé par l'application, et aucun autre appareil ne le connaît. La seule
+   procédure de secours sûre est donc de repartir d'un appareil vierge : on efface les données locales
+   (y compris le mot de passe), on en crée un nouveau, puis on récupère les données depuis Google Drive
+   ou depuis une sauvegarde. Cette procédure ne permet de lire AUCUNE donnée : elle ne fait que les
+   effacer, ce qui n'ouvre aucune brèche (n'importe qui peut déjà vider les données du site dans les
+   réglages du navigateur). Le dossier Google Drive choisi pour cette école est conservé, pour ne jamais
+   se reconnecter par erreur au dossier d'une autre école. */
+function loginMotDePasseOublie(){
+  if(document.getElementById('oubli-mdp-overlay')) return;
+  const o = document.createElement('div'); o.id = 'oubli-mdp-overlay';
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,15,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;';
+  o.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4);font-size:13.5px;line-height:1.5;">
+    <h3 style="margin:0 0 8px;font-size:17px;">🔑 Mot de passe administrateur oublié</h3>
+    <p style="margin:0 0 8px;">Le mot de passe est propre à <b>cet appareil</b> et il est enregistré de façon chiffrée : il ne peut pas être affiché ni récupéré, même par l'application.</p>
+    <p style="margin:0 0 6px;font-weight:700;">D'abord, essayez :</p>
+    <ul style="margin:0 0 10px;padding-left:20px;">
+      <li>d'appuyer sur 👁️ pour voir ce que vous tapez (majuscule, chiffre, espace en trop) ;</li>
+      <li>de laisser le champ « Identifiant » vide, ou d'y écrire <b>direction</b> ;</li>
+      <li>le mot de passe créé sur <b>cet appareil</b> (pas celui d'un autre téléphone ou ordinateur).</li>
+    </ul>
+    <p style="margin:0 0 6px;font-weight:700;">Si rien ne marche — dernier recours :</p>
+    <p style="margin:0 0 8px;">Vous pouvez <b>effacer les données de cet appareil</b>, puis créer un nouveau mot de passe. Les données qui ne sont <b>ni dans Google Drive ni dans un fichier de sauvegarde</b> seront perdues. Après l'effacement : créez le nouveau mot de passe, reconnectez Google Drive (ou restaurez votre sauvegarde), puis recréez les comptes de rôle (Paramètres), qui ne sont pas synchronisés.</p>
+    <label style="display:block;margin:10px 0 4px;font-weight:700;">Pour confirmer, tapez EFFACER :</label>
+    <input id="oubli-confirm" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="width:100%;padding:9px;box-sizing:border-box;margin-bottom:10px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn ghost" style="flex:1 1 140px;" onclick="document.getElementById('oubli-mdp-overlay').remove()">Annuler</button>
+      <button type="button" class="btn" style="flex:1 1 140px;background:#B3231C;border-color:#B3231C;" onclick="loginReinitialiserAppareil()">Effacer cet appareil</button>
+    </div>
+  </div>`;
+  document.body.appendChild(o);
+}
+function loginReinitialiserAppareil(){
+  const champ = document.getElementById('oubli-confirm');
+  if(!champ || champ.value.trim().toUpperCase()!=='EFFACER'){ toast('Tapez le mot EFFACER pour confirmer.', true); return; }
+  const aConserver = [DB_PREFIX+'googleDriveFolderId'];   // dossier Drive propre à cette école
+  const gardees = {};
+  aConserver.forEach(k=>{ try{ const v = localStorage.getItem(k); if(v!==null) gardees[k] = v; }catch(e){} });
+  try{
+    Object.keys(localStorage).forEach(k=>{ if(k.startsWith(DB_PREFIX)) localStorage.removeItem(k); });
+    Object.keys(gardees).forEach(k=>localStorage.setItem(k, gardees[k]));
+    sessionStorage.clear();
+  }catch(e){ toast('Effacement impossible : '+((e&&e.message)||e), true); return; }
+  toast('Appareil réinitialisé. Rechargement…');
+  setTimeout(()=>location.reload(), 900);
 }
 /* ---------- Choix de l'espace (cycle) PUIS connexion propre à ce cycle ---------- */
 let CYCLE_CONNEXION = null;
@@ -5304,7 +5358,13 @@ document.getElementById('login-pass').addEventListener('keydown', e=>{ if(e.key=
 /* ============================ EXPORT / IMPORT (sauvegarde manuelle, .json téléchargé) ============================ */
 /* Clés qui ne sortent jamais dans une sauvegarde (audit P1-4 / P0-2) : clés d'IA et jeton de l'assistant.
    Elles restent sur l'appareil ; après une restauration sur un autre appareil, il faut les saisir à nouveau. */
-const CLES_HORS_SAUVEGARDE = ['ia_cles','assistant_jeton','ia_config','ia_cles_appareil','ia_choix'];
+/* Le mot de passe administrateur (et celui du module technique) est PROPRE À CHAQUE APPAREIL : il ne
+   figure donc jamais dans un fichier de sauvegarde (qui peut être envoyé par e-mail) et une restauration
+   ne l'écrase jamais. Avant cette règle, restaurer la sauvegarde d'un autre appareil remplaçait en silence
+   le mot de passe local par celui de l'autre appareil : l'utilisateur se retrouvait bloqué à la connexion,
+   sans que la fenêtre de création du mot de passe ne s'affiche (un mot de passe existait déjà). */
+const CLES_MDP_APPAREIL = ['password','passwordTechnique'];
+const CLES_HORS_SAUVEGARDE = ['ia_cles','assistant_jeton','ia_config','ia_cles_appareil','ia_choix'].concat(CLES_MDP_APPAREIL);
 function collectAllDataSnapshot(){
   const all = {};
   Object.keys(localStorage).forEach(k=>{
@@ -5328,7 +5388,11 @@ function exportAllData(){
 /* Restaure les données de cette application ; renvoie le nombre d'éléments écrits (audit P1 — sauvegarde). */
 function restoreSnapshotIntoStorage(data){
   let nb = 0;
-  Object.keys(data).forEach(k=>{ if(k.startsWith(DB_PREFIX) && typeof data[k]==='string'){ localStorage.setItem(k, data[k]); nb++; } });
+  Object.keys(data).forEach(k=>{
+    if(!k.startsWith(DB_PREFIX) || typeof data[k]!=='string') return;
+    if(CLES_MDP_APPAREIL.includes(k.slice(DB_PREFIX.length))) return; // anciennes sauvegardes : on ignore le mot de passe qu'elles contiennent
+    localStorage.setItem(k, data[k]); nb++;
+  });
   return nb;
 }
 function importAllData(evt){
@@ -7139,7 +7203,7 @@ function renderGuide(container){
     <div class="guide-chapter" id="g18">
       <h2>18. Foire aux questions et dépannage</h2>
       <h3>J'ai oublié le mot de passe, que faire ?</h3>
-      <p>Contactez la personne ayant défini le mot de passe en dernier. Pour un compte personnel, le Chef d'établissement peut recréer le compte dans Paramètres (chapitre 10.7). Sinon, seule une réinitialisation complète (chapitre 10.6) permet de repartir avec le mot de passe administrateur par défaut — cela efface les données non sauvegardées.</p>
+      <p>Contactez la personne ayant défini le mot de passe en dernier. Pour un compte personnel, le Chef d'établissement peut recréer le compte dans Paramètres (chapitre 10.7). Pour le mot de passe administrateur, il n'existe plus de mot de passe par défaut : il est propre à chaque appareil, enregistré de façon chiffrée, et ne peut pas être retrouvé. Sur l'écran de connexion, le bouton « 🔑 Mot de passe oublié ? » permet, en dernier recours, d'effacer les données de l'appareil pour en créer un nouveau — les données qui ne sont ni dans Google Drive ni dans une sauvegarde sont alors perdues.</p>
       <h3>Mes données ont disparu, que s'est-il passé ?</h3>
       <p>Les données étant stockées dans le navigateur, elles peuvent être effacées lors d'un vidage du cache ou d'un changement d'ordinateur. D'où l'importance de la sauvegarde régulière (chapitre 9).</p>
       <h3>Un module que je devrais voir n'apparaît pas dans le menu, pourquoi ?</h3>
@@ -7367,7 +7431,7 @@ function techniqueContenuHTML(){
         <p style="margin:0 0 6px; font-weight:700;">🔑 Mot de passe oublié</p>
         <ol style="font-size:12.5px; padding-left:18px; margin:0; line-height:1.6;">
           <li>Pour un compte personnel : demander au Fondateur ou au Chef d'établissement de le recréer (Paramètres → Comptes de connexion par rôle).</li>
-          <li>Pour le mot de passe administrateur : seule une réinitialisation complète permet de recommencer la création du mot de passe administrateur — à utiliser en tout dernier recours, après sauvegarde, car elle efface les données non synchronisées.</li>
+          <li>Pour le mot de passe administrateur : il n'existe plus de mot de passe par défaut et il ne peut pas être retrouvé. Sur l'écran de connexion, « 🔑 Mot de passe oublié ? » permet d'effacer les données de l'appareil pour en créer un nouveau — en tout dernier recours, car les données non synchronisées et non sauvegardées sont perdues.</li>
         </ol>
       </div>
 
@@ -10877,7 +10941,7 @@ function syncBrand(){
   if(small) small.textContent = (p.ville||'GUÉCKÉDOU').toUpperCase()+' · GUINÉE';
   // Écran de connexion (avant ouverture de session) : nom de l'établissement à côté du logo
   document.querySelectorAll('.acc-nom').forEach(el=>{ el.textContent = nom; });
-  document.querySelectorAll('.acc-copy').forEach(el=>{ el.textContent = nom+' · '+(p.ville||'Guéckédou')+' · République de Guinée'; });
+  document.querySelectorAll('.acc-copy').forEach(el=>{ el.textContent = nom+' · '+(p.ville||'Guéckédou')+' · République de Guinée · v'+VERSION_APP; });
   const loginSub = document.querySelector('#login-screen .sub');
   if(loginSub) loginSub.innerHTML = `${esc(nom)} — Préfecture de ${esc(p.dpe||p.ville||'Guéckédou')}<br>République de Guinée`;
   const sealLogin = document.getElementById('seal-login-img');
@@ -22829,6 +22893,15 @@ function corrTelecharger(){
 </body>
 
 <script>
+/* Affiche le numéro de version sur les écrans d'accueil et de connexion : permet de vérifier d'un coup
+   d'œil que l'appareil charge bien le dernier fichier publié (et non une copie restée en cache). */
+(function(){
+  function afficher(){
+    /* Si le script principal n'a pas pu s'exécuter (ex. aperçu sans stockage), VERSION_APP est inaccessible : rien à afficher, et surtout pas d'erreur. */
+    try{ var v = 'v'+VERSION_APP; document.querySelectorAll('[data-version-app]').forEach(function(e){ e.textContent = v; }); }catch(e){}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', afficher); else afficher();
+})();
 /* Premier démarrage sur cet appareil : il n'existe plus de mot de passe administrateur par défaut.
    Tant qu'aucun mot de passe n'a été créé ici, la fenêtre de création bloque l'accès (audit P0-1). */
 (function(){
