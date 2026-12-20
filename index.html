@@ -2488,6 +2488,37 @@ function ignorerMiseAJourApp(){
   try{ localStorage.setItem(DB_PREFIX+'__maj_ignoree', String(MAJ_APP_DISPONIBLE.version)); }catch(e){}
   majBanniereMiseAJour(true);
 }
+/* Mise à jour forcée, à la demande (bouton « ⬇️ Forcer la mise à jour maintenant », Paramètres →
+   Sécurité & comptes). Contrairement à verifierMiseAJourApp (qui regarde seulement s'il existe une
+   version plus récente), cette fonction s'attaque directement à la cause la plus fréquente du
+   « ça ne se met jamais à jour » : une copie en cache (service worker et/ou cache du navigateur) qui
+   continue de servir l'ancienne page. Elle ne touche à AUCUNE donnée de l'école (élèves, notes,
+   finances…) : ces données vivent dans localStorage, jamais dans les caches vidés ici. Sans effet, et
+   sans erreur, sur un fichier ouvert en local (file://) ou dans la version Android (WebView) : ces deux
+   cas n'utilisent pas de service worker — seul le rechargement de la page s'applique alors. */
+async function forcerMiseAJourApplication(){
+  toast('Recherche de la dernière version sur le serveur…');
+  try{
+    if('serviceWorker' in navigator){
+      const reg = await navigator.serviceWorker.getRegistration();
+      if(reg) await reg.update().catch(()=>{});
+    }
+  }catch(e){}
+  try{
+    if('caches' in window){
+      const noms = await caches.keys();
+      await Promise.all(noms.map(n => caches.delete(n)));
+    }
+  }catch(e){}
+  toast('Rechargement avec la dernière version…');
+  setTimeout(()=>{
+    try{
+      const url = new URL(window.location.href);
+      url.searchParams.set('_maj', Date.now()); // force une vraie requête réseau, en plus du vidage de cache ci-dessus
+      window.location.replace(url.toString());
+    }catch(e){ window.location.reload(); }
+  }, 500);
+}
 let googleAccessToken = null;
 let googleTokenClient = null;
 let googleDriveConnecte = false;
@@ -7704,7 +7735,9 @@ function renderParametres(container){
       </div>
       <div class="form-actions">
         <button type="button" class="btn ghost" onclick="verifierMiseAJourApp(false)">🔄 Vérifier les mises à jour</button>
+        <button type="button" class="btn" onclick="forcerMiseAJourApplication()">⬇️ Forcer la mise à jour maintenant</button>
       </div>
+      <div class="hint-box" style="margin-top:8px;">Le bouton <b>« Vérifier les mises à jour »</b> se contente de regarder s'il existe une version plus récente. Le bouton <b>« Forcer la mise à jour maintenant »</b> va plus loin : il vide la copie mise en cache sur cet appareil et recharge l'application directement depuis le serveur — à utiliser si une nouvelle version a été envoyée sur GitHub mais que l'application affiche encore l'ancienne.</div>
 
       <div class="section-title"><h3><span class="bar"></span>Sécurité — mot de passe administrateur</h3></div>
       <form class="entity-form" id="form-password" onsubmit="return false;">
